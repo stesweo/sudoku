@@ -1,0 +1,32 @@
+.gradle/
+.idea/
+.kotlin/
+.DS_Store
+local.properties
+
+build/
+app/build/
+app/release/
+
+*.apk
+*.aab
+*.jks
+*.keystore
+*.iml
+
+# Local credentials and signing material
+.env
+.env.*
+!.env.example
+*.p12
+*.pfx
+*.pem
+*.key
+*.jks.b64
+*.keystore.b64
+*.jks.base64
+*.keystore.base64
+
+# Runtime diagnostics can include local data
+*.log
+*.hprof
