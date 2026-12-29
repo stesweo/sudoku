@@ -30,6 +30,7 @@ import android.widget.TextView
 import android.window.OnBackInvokedDispatcher
 import app.qinsudoku.data.GameRepository
 import app.qinsudoku.domain.Difficulty
+import app.qinsudoku.game.DifficultyStats
 import app.qinsudoku.game.Appearance
 import app.qinsudoku.game.GameController
 import app.qinsudoku.game.GameSettings
@@ -445,17 +446,92 @@ class MainActivity : Activity() {
 
     private fun showStatsScreen() {
         currentScreen = Screen.STATS
-        val body = Difficulty.entries.joinToString(separator = "\n") { difficulty ->
-            val item = stats.byDifficulty[difficulty]
-            "${difficulty.displayName}: ${item?.gamesCompleted ?: 0}/${item?.gamesStarted ?: 0} done\n" +
-                "best ${formatTime(item?.bestTimeMillis ?: 0L)}, avg ${formatTime(item?.averageTimeMillis ?: 0L)}"
-        }
         showMenuScreen(
             title = "Stats",
-            body = body,
+            content = ::buildStatsPanel,
             actions = listOf(MenuAction("Back") { showGameMenu() })
         )
     }
+
+    /** A totals card over one card per difficulty; they share the height so nothing scrolls. */
+    private fun buildStatsPanel(): View {
+        val items = Difficulty.entries.map { it to (stats.byDifficulty[it] ?: DifficultyStats()) }
+        val solved = items.sumOf { it.second.gamesCompleted }
+        val started = items.sumOf { it.second.gamesStarted }
+        val page = LinearLayout(uiContext).apply { orientation = LinearLayout.VERTICAL }
+
+        val totals = LinearLayout(uiContext).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = panel(color(R.color.board_related))
+        }
+        val rate = if (started == 0) "--" else "${minOf(100, solved * 100 / started)}%"
+        listOf("$solved" to "Solved", "$started" to "Started", rate to "Completed").forEach { (value, name) ->
+            val column = LinearLayout(uiContext).apply { orientation = LinearLayout.VERTICAL }
+            column.addView(statText(value, 20f, R.color.board_given, bold = true).apply { gravity = Gravity.CENTER })
+            column.addView(statText(name, 11f, R.color.sudoku_muted).apply { gravity = Gravity.CENTER })
+            totals.addView(column, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        }
+        page.addView(totals, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+
+        items.forEach { (difficulty, item) ->
+            page.addView(difficultyCard(difficulty, item),
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1.1f).apply { topMargin = dp(4) })
+        }
+        return page
+    }
+
+    private fun difficultyCard(difficulty: Difficulty, item: DifficultyStats): View {
+        val card = LinearLayout(uiContext).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), 0, dp(12), 0)
+            background = panel(color(R.color.board_related))
+        }
+
+        val head = LinearLayout(uiContext).apply { orientation = LinearLayout.HORIZONTAL }
+        head.addView(statText(difficulty.displayName, 15f, R.color.sudoku_ink, bold = true),
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        head.addView(statText("${item.gamesCompleted} of ${item.gamesStarted} solved", 12f, R.color.sudoku_muted))
+        card.addView(head)
+
+        val share = if (item.gamesStarted == 0) 0f
+            else (item.gamesCompleted.toFloat() / item.gamesStarted).coerceAtMost(1f)
+        val bar = FrameLayout(uiContext).apply { background = Frame(color(R.color.board_line), dp(2).toFloat()) }
+        val filled = LinearLayout(uiContext).apply { weightSum = 1f }
+        if (share > 0f) {
+            filled.addView(View(uiContext).apply { background = Frame(color(R.color.sudoku_ink), dp(2).toFloat()) },
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, share))
+        }
+        bar.addView(filled, FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+        card.addView(bar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(3)).apply {
+            topMargin = dp(3)
+            bottomMargin = dp(3)
+        })
+
+        val times = LinearLayout(uiContext).apply { orientation = LinearLayout.HORIZONTAL }
+        listOf("Best" to item.bestTimeMillis, "Average" to item.averageTimeMillis).forEach { (name, millis) ->
+            val pair = LinearLayout(uiContext).apply {
+                orientation = LinearLayout.HORIZONTAL
+                isBaselineAligned = true
+            }
+            pair.addView(statText(name, 12f, R.color.sudoku_muted))
+            val tone = if (millis == null) R.color.menu_disabled_text else R.color.sudoku_ink
+            pair.addView(statText(formatTime(millis ?: 0L), 13f, tone, bold = true).apply { setPadding(dp(6), 0, 0, 0) })
+            times.addView(pair, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        }
+        card.addView(times)
+        return card
+    }
+
+    private fun statText(value: String, size: Float, tone: Int, bold: Boolean = false): TextView =
+        TextView(uiContext).apply {
+            text = value
+            textSize = size
+            typeface = if (bold) Theme.bold else Theme.regular
+            includeFontPadding = false
+            setTextColor(color(tone))
+        }
 
     private fun showSettingsScreen() {
         currentScreen = Screen.SETTINGS
@@ -537,8 +613,9 @@ class MainActivity : Activity() {
         title: String,
         body: String = "",
         actions: List<MenuAction>,
+        content: (() -> View)? = null,
     ) {
-        redrawMenu = { showMenuScreen(title, body, actions) }
+        redrawMenu = { showMenuScreen(title, body, actions, content) }
         gameScreen.visibility = View.GONE
         menuScreen.visibility = View.VISIBLE
         menuScreen.removeAllViews()
@@ -565,10 +642,11 @@ class MainActivity : Activity() {
         }
         val footerView = TextView(uiContext).apply {
             typeface = Theme.regular
-            text = if (currentScreen == Screen.SETTINGS) {
-                "↑↓ Move     OK Change     Back Return"
-            } else {
-                "↑↓ Move     OK Select     Back Return"
+            text = when (currentScreen) {
+                Screen.SETTINGS -> "↑↓ Move     OK Change     Back Return"
+                // Back is the only button here, so there is nothing to move between.
+                Screen.STATS -> "OK Select     Back Return"
+                else -> "↑↓ Move     OK Select     Back Return"
             }
             textSize = 12f
             gravity = Gravity.CENTER
@@ -582,8 +660,13 @@ class MainActivity : Activity() {
         } else {
             menuScreen.addView(View(uiContext), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(6)))
         }
-        menuScreen.addView(ScrollView(uiContext).apply { addView(list) },
-            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        if (content == null) {
+            menuScreen.addView(ScrollView(uiContext).apply { addView(list) },
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        } else {
+            menuScreen.addView(content(), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+            menuScreen.addView(list, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        }
         menuScreen.addView(footerView, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
 
         val buttons = mutableListOf<Button>()
