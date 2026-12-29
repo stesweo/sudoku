@@ -1,0 +1,22 @@
+<resources>
+    <color name="sudoku_background">#F2F2F7</color>
+    <color name="sudoku_ink">#1C1C1E</color>
+    <color name="sudoku_muted">#6C6C70</color>
+    <color name="menu_surface">#F2F2F7</color>
+    <color name="menu_focused">#D1D1D6</color>
+    <color name="menu_focused_text">#000000</color>
+    <color name="menu_pressed">#C7C7CC</color>
+    <color name="menu_disabled">#F2F2F7</color>
+    <color name="menu_disabled_text">#AEAEB2</color>
+    <color name="board_muted">#6C6C70</color>
+    <color name="board_given">#000000</color>
+    <color name="board_entry">#1F6F68</color>
+    <color name="board_error_text">#B3261E</color>
+    <color name="board_selected">#C7C7CC</color>
+    <color name="board_related">#E5E5EA</color>
+    <color name="board_match">#D1D1D6</color>
+    <color name="board_conflict">#F4C7C3</color>
+    <color name="board_line">#C7C7CC</color>
+    <color name="board_line_bold">#6C6C70</color>
+    <color name="board_cursor">#1C1C1E</color>
+</resources>

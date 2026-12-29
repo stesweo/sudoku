@@ -1,0 +1,15 @@
+<resources>
+    <style name="AppTheme" parent="BaseAppTheme" />
+    <style name="BaseAppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:alertDialogTheme">@style/SudokuDialog</item>
+        <item name="android:windowBackground">@color/sudoku_background</item>
+        <item name="android:navigationBarColor">@color/sudoku_background</item>
+        <item name="android:statusBarColor">@color/sudoku_background</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+    <style name="SudokuDialog" parent="android:Theme.Material.Light.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/dialog_background</item>
+        <item name="android:colorAccent">@color/sudoku_ink</item>
+    </style>
+</resources>
