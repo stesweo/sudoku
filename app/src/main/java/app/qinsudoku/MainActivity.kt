@@ -597,16 +597,58 @@ class MainActivity : Activity() {
         currentScreen = Screen.HELP
         showMenuScreen(
             title = "Controls",
-            body = "D-pad: move cell\n" +
-                "1-9: enter digit\n" +
-                "0/delete: clear\n" +
-                "*: toggle Notes mode\n" +
-                "In Notes, 5 then 6 marks candidates 5 and 6\n" +
-                "#: hint\n" +
-                "Vol - / Vol +: undo / redo\n" +
-                "Back/Menu: menu",
+            content = ::buildControlsPanel,
             actions = listOf(MenuAction("Back") { showGameMenu() })
         )
+    }
+
+    /** Two cards of key and action; weights keep every row on screen without scrolling. */
+    private fun buildControlsPanel(): View {
+        val page = LinearLayout(uiContext).apply { orientation = LinearLayout.VERTICAL }
+        val board = controlsCard(
+            "Board",
+            listOf("D-pad" to "Move cell", "1 \u2013 9" to "Enter digit", "0 / Delete" to "Clear cell",
+                "*" to "Notes mode", "#" to "Hint"),
+            note = "In Notes, 5 then 6 marks both.",
+        )
+        val game = controlsCard(
+            "Game",
+            listOf("Vol \u2212 / Vol +" to "Undo / Redo", "Back / Menu" to "Open menu"),
+        )
+        page.addView(board, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 272f))
+        page.addView(game, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 137f).apply {
+            topMargin = dp(5)
+        })
+        page.addView(View(uiContext), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 40f))
+        return page
+    }
+
+    private fun controlsCard(title: String, rows: List<Pair<String, String>>, note: String? = null): View {
+        val card = LinearLayout(uiContext).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(4), dp(12), dp(4))
+            background = panel(color(R.color.board_related))
+        }
+        fun add(view: View, weight: Float) =
+            card.addView(view, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, weight))
+
+        add(statText(title, 15f, R.color.sudoku_ink, bold = true).apply { gravity = Gravity.CENTER_VERTICAL }, 40f)
+        card.addView(View(uiContext).apply { setBackgroundColor(color(R.color.board_line)) },
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)))
+        rows.forEach { (key, action) ->
+            val row = LinearLayout(uiContext).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            row.addView(statText(key, 12f, R.color.sudoku_ink, bold = true),
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            row.addView(statText(action, 12f, R.color.sudoku_muted))
+            add(row, 38f)
+        }
+        if (note != null) {
+            add(statText(note, 10f, R.color.sudoku_muted).apply { gravity = Gravity.CENTER_VERTICAL }, 24f)
+        }
+        return card
     }
 
     private fun showMenuScreen(
@@ -645,7 +687,7 @@ class MainActivity : Activity() {
             text = when (currentScreen) {
                 Screen.SETTINGS -> "↑↓ Move     OK Change     Back Return"
                 // Back is the only button here, so there is nothing to move between.
-                Screen.STATS -> "OK Select     Back Return"
+                Screen.STATS, Screen.HELP -> "OK Select     Back Return"
                 else -> "↑↓ Move     OK Select     Back Return"
             }
             textSize = 12f
